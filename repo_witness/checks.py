@@ -37,13 +37,19 @@ def python_test_import_evidence(claim: str, path: str, lines: list[str]) -> Evid
         return None
     try:
         tree = ast.parse("\n".join(lines))
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        # Deeply nested expressions exhaust the parser's recursion or memory
+        # rather than raising SyntaxError. One unparseable file must not end the
+        # audit for every other claim.
         return None
-    module = match.group(1)
+    # The claim form is matched case-insensitively, so compare the module name
+    # the same way. "Imports PyTest in Python tests." must not silently abstain
+    # while "Imports pytest in Python tests." verifies the same import.
+    module = match.group(1).lower()
     for node in tree.body:
         found = (
-            isinstance(node, ast.Import) and any(alias.name == module for alias in node.names)
-            or isinstance(node, ast.ImportFrom) and node.module == module and node.level == 0
+            isinstance(node, ast.Import) and any(alias.name.lower() == module for alias in node.names)
+            or isinstance(node, ast.ImportFrom) and (node.module or "").lower() == module and node.level == 0
         )
         if not found:
             continue
@@ -272,7 +278,7 @@ def bounded_support(
         for end in range(1, len(lines) + 1):
             try:
                 tree = ast.parse("\n".join(lines[:end]))
-            except (SyntaxError, ValueError):
+            except (SyntaxError, ValueError, RecursionError, MemoryError):
                 continue
             # Only top-level imports: `if False: import pytest` is not enough.
             if any(

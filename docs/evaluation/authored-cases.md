@@ -398,7 +398,7 @@ ipywidgets = { version = ">=7.5.1,<9", optional = true }
 markdown-it-py = ">=2.2.0"
 ```
 
-**Expected:** `VERIFIED`. The tool.poetry.dependencies table declares pygments ^2.13.0. A manual static review can verify the declaration even though the current checker does not support Poetry.
+**Expected:** `VERIFIED`. The tool.poetry.dependencies table declares pygments ^2.13.0. This label was written before the checker parsed Poetry; `poetry_dependency_evidence` now reads root `tool.poetry.dependencies`, and the rerun verifies this case.
 
 **Actual:** `INSUFFICIENT_EVIDENCE`. Related evidence found, but the supported static check found no matching declaration. The source may contain only a mention, a different value, invalid syntax, or an incomplete excerpt. This does not establish that the claim is false.
 
@@ -487,7 +487,7 @@ python -m repo_witness.authored_evaluation $archiveDir --output docs/evaluation/
 
 The runner rejects archive hash differences instead of silently evaluating a different snapshot. It uses the same bounded ZIP ingestion, retrieval and deterministic analyzer as the app, and cleans its temporary extraction.
 
-[Authored labels](../../benchmarks/real_repository_cases/cases.json) ? [Saved results](authored_cases.json) ? [Runner](../../repo_witness/authored_evaluation.py)
+[Authored labels](../../benchmarks/real_repository_cases/cases.json) · [Saved results](authored_cases.json) · [Runner](../../repo_witness/authored_evaluation.py)
 
 ## How to explain this in an interview
 
