@@ -41,7 +41,7 @@ For a test-import claim, retrieval parses complete test files and finds an exact
 
 ## Claim revision
 
-The result panel lets the user edit and recheck one claim without replacing the original report. The same analyzer and repository ingestion run again, preserving the original claim's excluded review document. The latest recheck result and its source mapping live in session state and have a separate Markdown export. Editing the revision removes its old result. Changing the repository, main claims or starting a new audit clears all revision state. Temporary extraction is cleaned after both normal audits and rechecks. Revision suggestions only remove two known broad-scope phrases; they do not invent new facts or guarantee verification.
+The result panel lets the user edit and recheck one claim without replacing the original report. The same analyzer and repository ingestion run again, preserving the original claim's excluded review document. The latest recheck result and its source mapping live in session state and have a separate Markdown export. Editing the revision removes its old result. Changing the repository, main claims or starting a new audit clears all revision state. Temporary extraction is cleaned after both normal audits and rechecks. Revision suggestions apply two fixed rewrites to known broad-scope phrasing — one deletes a trailing scope clause, the other substitutes a narrower verb — and they do not invent new facts or guarantee verification.
 
 ## Code-change review
 
@@ -87,7 +87,9 @@ Reproduce with `python -m repo_witness.benchmark` and `python -m repo_witness.ve
 | False verification, 19 cases not labeled VERIFIED | 1/19 (5.3%) | 0/19 (0%) |
 | Retrieval source-exclusion violations | 0 | 0 |
 
-**The reduced false verification comes with substantially lower coverage.** The narrower checker abstains on many claims the old dataset expects to verify. The labels are unchanged; these failures remain visible. Zero measured false verification on 19 cases is not a general safety guarantee. No real-repository or end-to-end accuracy claim is established. Regression tests separately exercise complete audits for the supported checks and known false-verification examples.
+**The 14/31 figure measures scope, not accuracy, and should not be quoted as accuracy.** The 31-case set was authored for the earlier, broader heuristic. The current checker verifies only four narrow claim forms, and 30 of the 31 cases use forms outside them — eleven labeled `VERIFIED` for forms it cannot verify by design. Of the single case whose form is supported, it is correct (1/1). The `0/19` false-verification figure inherits the same caveat: most of those 19 cases are out of scope, so abstention, not judgement, produces the zero.
+
+The labels are deliberately left unchanged so the mismatch stays visible rather than being tuned away. Neither figure is a general safety guarantee, and no real-repository or end-to-end accuracy claim is established. The meaningful coverage evidence is the five authored real-repository cases. Regression tests separately exercise complete audits for the supported checks, known false-verification examples, negations bound to a different subject, and files that defeat the Python parser.
 
 ## Boundaries and remaining work
 
@@ -95,7 +97,7 @@ Uploads and retained extracted text are each capped at 25 MiB; at most 5,000 arc
 
 The pinned public-repository smoke test below exposes coverage limits but has no independent verdict labels. Next substantive work should be independently labeled real-repository evaluation and additional narrowly defined checks. Keep each check small enough to explain with a positive and a negative example.
 
-[Historical design and experiments](history/architecture-v1.md) ? [Code walkthrough](how-it-works.md)
+[Historical design and experiments](history/architecture-v1.md) · [Code walkthrough](how-it-works.md)
 
 ## Pinned public repositories
 

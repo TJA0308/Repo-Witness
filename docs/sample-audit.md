@@ -17,6 +17,12 @@ Confidence describes heuristic strength, not a probability of correctness.
 
 ### Repository evidence
 
+- `tests/test_app.py:1-1` — Supporting
+
+```text
+1: import pytest
+```
+
 - `.github/workflows/test.yml:1-3` — Mention only
 
 ```text
@@ -50,14 +56,6 @@ Confidence describes heuristic strength, not a probability of correctness.
 1: """Synthetic app: pytest-backed and Dockerized."""
 2:
 3: STORAGE_POLICY = "This service does not use PostgreSQL; health data exists only in memory."
-```
-
-- `tests/test_app.py:1-3` — Supporting
-
-```text
-1: import pytest
-2: from app import healthcheck
-3: def test_healthcheck():
 ```
 
 ## 2. Includes Docker deployment configuration based on Python 3.11.

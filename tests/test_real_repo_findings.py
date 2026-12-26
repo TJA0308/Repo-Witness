@@ -108,3 +108,49 @@ def test_direct_conflicts_still_surface():
     assert classify_claim("Uses SQLite for local storage.", [
         _snippet("src/config.py", '# sqlite was dropped in v2'),
     ]).verdict == Verdict.CONTRADICTED
+
+
+def test_negation_bound_to_a_different_subject_is_not_a_contradiction():
+    # The negated predicate must attach to the claim's own term. A second
+    # subject later in the sentence denies itself, not the claim.
+    cases = [
+        ("Uses Redis for caching.", "docs/cache.md",
+         "Redis is used for caching, but memcached is not supported."),
+        ("Uses Postgres for storage.", "docs/adr.md",
+         "Postgres is the primary store; MySQL is not supported."),
+    ]
+    for claim, path, line in cases:
+        assert classify_claim(claim, [_snippet(path, line)]).verdict != Verdict.CONTRADICTED
+
+
+def test_weighing_options_only_conflicts_when_something_else_was_picked():
+    chosen = _snippet("docs/adr.md", "We evaluated Kafka and RabbitMQ and chose Kafka.")
+    assert classify_claim("Uses Kafka for the event bus.", [chosen]).verdict != Verdict.CONTRADICTED
+
+    passed_over = _snippet("src/cache.py", "# We evaluated Redis and selected Memcached instead.")
+    assert classify_claim("Uses Redis as the cache backend.", [passed_over]).verdict == Verdict.CONTRADICTED
+
+
+def test_a_parsed_declaration_outranks_a_dismissive_comment(tmp_path):
+    # The dependency is declared. A trailing "not used yet" comment is an
+    # opinion about usage, not a denial of the declaration.
+    claim = "Declares requests as a Python dependency."
+    snippet = _snippet("requirements.txt", "requests>=2  # not used in the CLI yet")
+    assert classify_claim(claim, [snippet]).verdict == Verdict.VERIFIED
+
+
+def test_an_unparseable_python_file_does_not_end_the_audit(tmp_path):
+    # Deeply nested expressions exhaust the parser rather than raising
+    # SyntaxError. One such file must not lose every claim in the run.
+    (tmp_path / "README.md").write_text("- Imports pytest in Python tests.\n", encoding="utf-8")
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_aaa_big.py").write_text("x = " + "+".join(["1"] * 50000) + "\n", encoding="utf-8")
+    (tests_dir / "test_zzz.py").write_text("import pytest\n\ndef test_ok():\n    assert True\n", encoding="utf-8")
+
+    claims = ["Imports pytest in Python tests.", "Declares requests as a Python dependency."]
+    report = analyze_demo(tmp_path, claims, {claim: "README.md" for claim in claims})
+
+    assert [audit.claim for audit in report.audits] == claims
+    # The valid sibling file is still reached, so the bad file was skipped.
+    assert report.audits[0].verdict == Verdict.VERIFIED

@@ -98,10 +98,6 @@ REASON_ABSENCE = (
     "repository contains, never that something is missing, so the absence cannot be "
     "established from the retrieved evidence."
 )
-REASON_WEAK = (
-    "The retrieved evidence only mentions the claim's terms in documentation, comments, "
-    "or planned work. Mentioning a technology is not the same as using it."
-)
 REASON_CONTRADICTED = (
     "A retrieved repository statement negates the claim or records the claimed approach "
     "as one that was not taken."
@@ -122,7 +118,10 @@ REASON_SUPPORTED = (
 OUTCOMES: dict[str, tuple[Verdict, float, str]] = {
     "no_evidence": (Verdict.INSUFFICIENT_EVIDENCE, 0.20, REASON_NO_EVIDENCE),
     "absence_claim": (Verdict.INSUFFICIENT_EVIDENCE, 0.20, REASON_ABSENCE),
-    "weak_evidence": (Verdict.INSUFFICIENT_EVIDENCE, 0.30, REASON_WEAK),
+    # classify_claim always replaces this reason with the more specific
+    # REASON_UNESTABLISHED or REASON_UNSUPPORTED, depending on whether the
+    # claim's form is one a static check can address.
+    "weak_evidence": (Verdict.INSUFFICIENT_EVIDENCE, 0.30, REASON_UNSUPPORTED),
     "contradicted": (Verdict.CONTRADICTED, 0.70, REASON_CONTRADICTED),
     "mixed": (Verdict.PARTIALLY_VERIFIED, 0.55, REASON_MIXED),
     "scoped_support": (Verdict.PARTIALLY_VERIFIED, 0.55, REASON_SCOPED),
@@ -198,11 +197,30 @@ def directly_conflicts(line: str, terms: Sequence[str]) -> bool:
             return True
         if re.search(rf"\b(?:never|cannot|can't)\s+{verbs}\s+(?:\w+\s+){{0,2}}{target}", line):
             return True
-        if re.search(rf"{target}.{{0,45}}\bnot\s+(?:yet\s+)?(?:used|supported|included|provided|stored|published|validated|implemented|wired)\b", line):
+        # The negated predicate must attach to this term. At most two bare words
+        # may follow it -- enough for the rest of a noun phrase such as "ClamAV
+        # scanning is not yet wired up" -- and the gap cannot contain
+        # punctuation, so a new clause breaks the link. "Redis is used for
+        # caching, but memcached is not supported" therefore denies memcached.
+        attached = (
+            r"(?:[ \t]+[A-Za-z]+){0,2}[ \t]*"
+            r"(?:is|are|was|were|has|have|had|will|can)?[ \t]*"
+            r"(?:currently[ \t]+)?not[ \t]+(?:yet[ \t]+)?"
+        )
+        if re.search(rf"{target}{attached}(?:used|supported|included|provided|stored|published|validated|implemented|wired)\b", line):
             return True
         if re.search(rf"{target}\s+(?:was|is)\s+(?:rejected|replaced|deprecated|abandoned|dropped)\b", line):
             return True
-        if re.search(rf"\b(?:evaluated|considered|proposed|rejected)\s+{target}.{{0,100}}\b(?:picked|chose|selected|rejected)\b", line):
+        if re.search(rf"\brejected\s+{target}", line):
+            return True
+        # Weighing options rejects the term only when something else was picked.
+        # "evaluated Kafka and RabbitMQ and chose Kafka" selects the claim's own
+        # technology and is therefore not a conflict.
+        weighed = re.search(
+            rf"\b(?:evaluated|considered|proposed)\s+{target}(?:.{{0,100}}?)\b(?:picked|chose|selected)\b(.{{0,60}})",
+            line,
+        )
+        if weighed and not _boundary(term).search(weighed.group(1)):
             return True
     return False
 
@@ -260,6 +278,13 @@ def aggregate_outcome(claim: str, categories: Sequence[str]) -> str:
 
     Absence is tested before emptiness so an absence claim always explains itself
     as unprovable rather than as a retrieval miss. Both return the same verdict.
+
+    Lexical support that carries no bounded static fact is deliberately *not*
+    allowed to soften a stated conflict. Incidental term overlap is common --
+    a project named "sample-pipeline" matches the term "pipeline" -- and
+    treating it as partial support would let an explicit denial be reported as
+    partially verified. The cost is that a compound claim with one implemented
+    half reports as contradicted rather than partial.
     """
     if is_absence_claim(claim):
         return "absence_claim"
@@ -297,8 +322,10 @@ def classify_claim(claim: str, evidence: Sequence[EvidenceSnippet], *, repositor
     # Broad keyword matches are useful candidates, not proof. The suffix is an
     # explicit demo of a bounded fact plus an unproven runtime guarantee.
     bounded_claim = re.sub(r" with production-scale reliability\.?$", "", claim, flags=re.I)
+    # A parsed static fact outranks the lexical conflict heuristic: a declared
+    # dependency stays verified even when a trailing comment says "not used yet".
     for index, snippet in enumerate(evidence):
-        if categories[index] != CONTRADICTING and bounded_support(bounded_claim, snippet, repository_files):
+        if bounded_support(bounded_claim, snippet, repository_files):
             categories[index] = SUPPORTING
         elif categories[index] == SUPPORTING:
             categories[index] = MENTION_ONLY

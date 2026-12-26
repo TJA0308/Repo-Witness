@@ -81,8 +81,8 @@ The README remains unchanged. An unrelated meeting-note edit does not flag a cla
 | --- | --- | --- | --- |
 | Worker requires Python 3.10+. | Verified | Insufficient | Review needed |
 | Imports pytest in Python tests. | Verified | Insufficient | Review needed |
-| Declares httpx as a Python dependency. | Verified | Verified | No evidence change |
-| Publishes signed release artifacts. | Insufficient | Insufficient | No evidence found |
+| Declares httpx as a Python dependency. | Verified | Verified | No change found in retrieved evidence |
+| Publishes signed release artifacts. | Insufficient | Insufficient | No evidence retrieved in either snapshot |
 
 A flag asks you to inspect the diff. Missing evidence leaves the claim unresolved.
 
@@ -203,16 +203,17 @@ These are measurements on small, authored **synthetic fixtures**, not estimates 
 | Measure | Result | What was measured |
 | --- | ---: | --- |
 | Lexical Recall@3 | **30/36 · 83.3%** | Supported cases with expected evidence in the top three results. |
-| General-claim verdict accuracy | **14/31 · 45.2%** | Agreement with the authored verdict labels. |
+| Verdict set agreement | **14/31 · 45.2%** | Agreement with a legacy label set — read the scope note below before quoting this. |
+| Supported claim forms in that set | **1/1** | The only case whose claim form the current checker actually verifies. |
 | False verifications | **0/19** | Cases not labeled verified that were incorrectly verified. |
 | Provenance-exclusion violations | **0 across 40 cases** | Four cases explicitly exercise source-document exclusion. |
 
-**Coverage is the main limitation.** The narrow checker abstains on many general claims. Zero false verifications in 19 cases is not a safety guarantee.
+**Read the 14/31 as scope, not accuracy.** That set was authored for an earlier, broader heuristic. The current checker verifies only four narrow claim forms, and **30 of its 31 cases fall outside them** — eleven are labeled `VERIFIED` for forms it cannot verify by design. The figure therefore measures how often it abstains on out-of-scope claims, not whether it reaches correct conclusions, and the `0/19` false verifications carry the same caveat. The meaningful coverage evidence is the five authored real-repository cases below.
 
 <details>
 <summary>Compare with the earlier heuristic</summary>
 
-On the unchanged verdict dataset, the earlier heuristic scored **26/31 correct** with **1/19 false verifications**. Restricting positive verdicts reduced false verification in this fixture set while lowering overall accuracy to **14/31**. Both outcomes are reported.
+On the unchanged verdict dataset, the earlier heuristic scored **26/31 correct** with **1/19 false verifications**; the current checker scores **14/31** with **0/19**. Both outcomes are reported, but the comparison is not like-for-like: the earlier heuristic answered any claim from keyword evidence, while the current one answers only four narrow forms and abstains otherwise. The drop is mostly the narrowing, not a loss of judgement on claims both can address.
 
 [Retrieval results](docs/evaluation/lexical.json) · [Verdict results](docs/evaluation/verdict.json) · [Methodology](docs/architecture.md#current-evaluation)
 
@@ -242,7 +243,7 @@ python -m repo_witness.benchmark
 python -m repo_witness.verdict_benchmark
 ```
 
-Install the base requirements first using the quick start below. GitHub Actions runs offline checks on Python 3.11. Coverage includes sample/export flows, edited-claim exclusion, ZIP rejection, model failures, and observed false-verification cases.
+Install the base requirements first using the quick start above. GitHub Actions runs offline checks on Python 3.11. Coverage includes sample/export flows, edited-claim exclusion, ZIP rejection, model failures, and observed false-verification cases.
 
 </details>
 
